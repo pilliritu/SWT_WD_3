@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuizForge</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080c12;
+    --surface: #0f1620;
+    --card: #131d2b;
+    --border: #1e2d40;
+    --accent: #00e5ff;
+    --accent2: #ff6b35;
+    --accent3: #a855f7;
+    --text: #e8f4f8;
+    --muted: #5a7a8a;
+    --correct: #10d48a;
+    --wrong: #ff4757;
+    --r: 12px;
+  }
+
+  body {
+    font-family: 'Syne', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -200px; right: -200px;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(0,229,255,0.06) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 680px;
+    position: relative;
+    z-index: 1;
+  }
+
+  /* SCREEN transitions */
+  .screen {
+    display: none;
+    animation: fadeUp 0.4s ease;
+  }
+  .screen.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ===== WELCOME ===== */
+  .welcome-header {
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .logo {
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    color: var(--accent);
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    opacity: 0.8;
+  }
+
+  .welcome-header h1 {
+    font-size: clamp(42px, 8vw, 72px);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -2px;
+    margin-bottom: 16px;
+  }
+
+  .welcome-header h1 span {
+    display: block;
+    -webkit-text-stroke: 1.5px var(--accent);
+    color: transparent;
+  }
+
+  .welcome-header p {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  .topic-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .topic-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .topic-card::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .topic-card:nth-child(1)::before { background: linear-gradient(135deg, rgba(0,229,255,0.1), transparent); }
+  .topic-card:nth-child(2)::before { background: linear-gradient(135deg, rgba(255,107,53,0.1), transparent); }
+  .topic-card:nth-child(3)::before { background: linear-gradient(135deg, rgba(168,85,247,0.1), transparent); }
+  .topic-card:nth-child(4)::before { background: linear-gradient(135deg, rgba(16,212,138,0.1), transparent); }
+
+  .topic-card:hover::before { opacity: 1; }
+  .topic-card:hover { border-color: rgba(0,229,255,0.3); transform: translateY(-2px); }
+  .topic-card.selected { border-color: var(--accent); box-shadow: 0 0 20px rgba(0,229,255,0.15); }
+
+  .topic-card .icon { font-size: 28px; margin-bottom: 10px; }
+  .topic-card .name { font-size: 15px; font-weight: 700; }
+  .topic-card .count { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+  .check-mark {
+    position: absolute;
+    top: 12px; right: 12px;
+    width: 20px; height: 20px;
+    background: var(--accent);
+    border-radius: 50%;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--bg);
+    font-weight: 800;
+  }
+  .topic-card.selected .check-mark { display: flex; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 14px 32px;
+    border-radius: 8px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    letter-spacing: 0.5px;
+    width: 100%;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+  }
+  .btn-primary:hover { background: #33eaff; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,255,0.3); }
+  .btn-primary:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-outline {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ===== QUIZ ===== */
+  .quiz-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 28px;
+  }
+
+  .q-counter {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .q-counter strong {
+    font-size: 18px;
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+  }
+
+  .score-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--accent);
+    background: rgba(0,229,255,0.08);
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid rgba(0,229,255,0.2);
+  }
+
+  .progress-bar {
+    height: 3px;
+    background: var(--border);
+    border-radius: 2px;
+    margin-bottom: 32px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius: 2px;
+    transition: width 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .q-type-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    padding: 4px 10px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+  }
+
+  .tag-single { background: rgba(0,229,255,0.1); color: var(--accent); border: 1px solid rgba(0,229,255,0.2); }
+  .tag-multi { background: rgba(168,85,247,0.1); color: var(--accent3); border: 1px solid rgba(168,85,247,0.2); }
+  .tag-fill { background: rgba(255,107,53,0.1); color: var(--accent2); border: 1px solid rgba(255,107,53,0.2); }
+
+  .question-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+  }
+
+  .question-text {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: -0.3px;
+  }
+
+  .hint-text {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+
+  .options-grid {
+    display: grid;
+    gap: 10px;
+  }
+
+  .option {
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 15px;
+    font-weight: 600;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .option:hover:not(.locked) { border-color: rgba(0,229,255,0.4); background: rgba(0,229,255,0.04); }
+
+  .option-letter {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 400;
+    flex-shrink: 0;
+    transition: all 0.15s;
+  }
+
+  .option.selected { border-color: var(--accent); background: rgba(0,229,255,0.07); }
+  .option.selected .option-letter { background: var(--accent); color: var(--bg); }
+
+  .option.correct { border-color: var(--correct); background: rgba(16,212,138,0.08); }
+  .option.correct .option-letter { background: var(--correct); color: var(--bg); }
+
+  .option.wrong { border-color: var(--wrong); background: rgba(255,71,87,0.08); }
+  .option.wrong .option-letter { background: var(--wrong); color: #fff; }
+
+  .option.locked { cursor: default; }
+
+  .result-icon {
+    margin-left: auto;
+    font-size: 18px;
+    opacity: 0;
+    transition: opacity 0.2s 0.1s;
+  }
+  .option.correct .result-icon,
+  .option.wrong .result-icon { opacity: 1; }
+
+  /* Fill in blank */
+  .fill-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 20px;
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+    margin-bottom: 12px;
+  }
+  .fill-input:focus { border-color: var(--accent); }
+  .fill-input.correct { border-color: var(--correct); background: rgba(16,212,138,0.05); }
+  .fill-input.wrong { border-color: var(--wrong); background: rgba(255,71,87,0.05); }
+
+  .fill-feedback {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    display: none;
+    margin-bottom: 12px;
+  }
+  .fill-feedback.show { display: block; }
+  .fill-feedback.correct { background: rgba(16,212,138,0.1); color: var(--correct); border: 1px solid rgba(16,212,138,0.2); }
+  .fill-feedback.wrong { background: rgba(255,71,87,0.1); color: var(--wrong); border: 1px solid rgba(255,71,87,0.2); }
+
+  .action-row {
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn-check {
+    flex: 1;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-check:hover { background: #33eaff; transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,229,255,0.25); }
+  .btn-check:disabled { opacity: 0.3; cursor: not-allowed; transform: none; box-shadow: none; }
+
+  .btn-next {
+    flex: 1;
+    background: transparent;
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: none;
+  }
+  .btn-next.visible { display: block; }
+  .btn-next:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ===== RESULTS ===== */
+  .results-hero {
+    text-align: center;
+    padding: 40px 0 32px;
+  }
+
+  .score-ring {
+    width: 160px;
+    height: 160px;
+    margin: 0 auto 28px;
+    position: relative;
+  }
+
+  .score-ring svg {
+    transform: rotate(-90deg);
+    width: 160px;
+    height: 160px;
+  }
+
+  .score-ring .track { fill: none; stroke: var(--border); stroke-width: 8; }
+  .score-ring .fill { fill: none; stroke-width: 8; stroke-linecap: round; transition: stroke-dashoffset 1s cubic-bezier(0.34, 1.56, 0.64, 1); }
+
+  .score-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .score-center .num {
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    line-height: 1;
+  }
+
+  .score-center .denom {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .results-title {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1px;
+    margin-bottom: 8px;
+  }
+
+  .results-subtitle {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .stat-box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 20px 16px;
+    text-align: center;
+  }
+
+  .stat-box .val {
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+
+  .stat-box .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .review-list { margin-bottom: 24px; }
+
+  .review-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    padding: 16px 20px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .review-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 5px;
+  }
+  .review-dot.c { background: var(--correct); }
+  .review-dot.w { background: var(--wrong); }
+
+  .review-q {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    line-height: 1.4;
+  }
+
+  .review-a {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .review-a span { color: var(--correct); }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+    margin: 28px 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- WELCOME SCREEN -->
+  <div class="screen active" id="screen-welcome">
+    <div class="welcome-header">
+      <div class="logo">⬡ QuizForge</div>
+      <h1>Test Your<span>Knowledge.</span></h1>
+      <p>Pick a category and challenge yourself<br>across multiple question formats.</p>
+    </div>
+
+    <div class="topic-grid">
+      <div class="topic-card" data-topic="science" onclick="selectTopic(this)">
+        <div class="check-mark">✓</div>
+        <div class="icon">🔬</div>
+        <div class="name">Science</div>
+        <div class="count">6 questions</div>
+      </div>
+      <div class="topic-card" data-topic="tech" onclick="selectTopic(this)">
+        <div class="check-mark">✓</div>
+        <div class="icon">💻</div>
+        <div class="name">Technology</div>
+        <div class="count">6 questions</div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" id="start-btn" onclick="startQuiz()" disabled>Choose a topic to begin →</button>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div class="screen" id="screen-quiz">
+    <div class="quiz-header">
+      <div class="q-counter">Question <strong id="q-num">1</strong> of <span id="q-total">6</span></div>
+      <div class="score-badge">Score: <span id="live-score">0</span></div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+
+    <div id="q-type-tag" class="q-type-tag"></div>
+    <div class="question-card">
+      <div class="question-text" id="question-text"></div>
+      <div class="hint-text" id="hint-text"></div>
+    </div>
+
+    <div id="options-container"></div>
+
+    <div class="action-row">
+      <button class="btn-check" id="btn-check" onclick="checkAnswer()" disabled>Check Answer</button>
+      <button class="btn-next" id="btn-next" onclick="nextQuestion()">Next →</button>
+    </div>
+  </div>
+
+  <!-- RESULTS SCREEN -->
+  <div class="screen" id="screen-results">
+    <div class="results-hero">
+      <div class="score-ring">
+        <svg viewBox="0 0 160 160">
+          <circle class="track" cx="80" cy="80" r="70"/>
+          <circle class="fill" id="score-ring-fill" cx="80" cy="80" r="70"
+            stroke-dasharray="439.8" stroke-dashoffset="439.8"/>
+        </svg>
+        <div class="score-center">
+          <div class="num" id="final-score">0</div>
+          <div class="denom" id="final-denom">/6</div>
+        </div>
+      </div>
+      <div class="results-title" id="results-title">Great job!</div>
+      <div class="results-subtitle" id="results-subtitle"></div>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-box">
+        <div class="val" id="stat-correct" style="color:var(--correct)">0</div>
+        <div class="label">Correct</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-wrong" style="color:var(--wrong)">0</div>
+        <div class="label">Wrong</div>
+      </div>
+      <div class="stat-box">
+        <div class="val" id="stat-pct" style="color:var(--accent)">0%</div>
+        <div class="label">Accuracy</div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+    <div class="review-list" id="review-list"></div>
+
+    <div style="display:grid;gap:10px">
+      <button class="btn btn-primary" onclick="restartSame()">Play Again →</button>
+      <button class="btn btn-outline" onclick="goHome()">Choose New Topic</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const QUIZZES = {
+  science: [
+    {
+      type: 'single',
+      q: 'What is the chemical symbol for Gold?',
+      options: ['Ag', 'Go', 'Au', 'Gd'],
+      answer: 2
+    },
+    {
+      type: 'multi',
+      q: 'Which of the following are noble gases?',
+      hint: 'Select all that apply',
+      options: ['Helium', 'Nitrogen', 'Neon', 'Oxygen', 'Argon'],
+      answer: [0, 2, 4]
+    },
+    {
+      type: 'fill',
+      q: 'The speed of light in a vacuum is approximately ___ km/s.',
+      hint: 'Enter a number (round to nearest thousand)',
+      answer: ['300000', '300,000', '299792', '299,792']
+    },
+    {
+      type: 'single',
+      q: 'Which planet has the most moons in our solar system?',
+      options: ['Jupiter', 'Saturn', 'Uranus', 'Neptune'],
+      answer: 1
+    },
+    {
+      type: 'multi',
+      q: 'Which of these are states of matter?',
+      hint: 'Select all that apply',
+      options: ['Solid', 'Kinetic', 'Liquid', 'Plasma', 'Thermal'],
+      answer: [0, 2, 3]
+    },
+    {
+      type: 'fill',
+      q: 'DNA stands for Deoxyribonucleic ___.',
+      hint: 'Type the missing word',
+      answer: ['acid', 'Acid']
+    }
+  ],
+
+  tech: [
+    {
+      type: 'single',
+      q: 'What does "HTTP" stand for?',
+      options: ['HyperText Transfer Protocol', 'High Transfer Text Protocol', 'HyperText Transit Program', 'Hosted Text Transfer Protocol'],
+      answer: 0
+    },
+    {
+      type: 'multi',
+      q: 'Which of these are programming languages?',
+      hint: 'Select all that apply',
+      options: ['Python', 'Photon', 'Rust', 'HTML', 'Julia'],
+      answer: [0, 2, 4]
+    },
+    {
+      type: 'fill',
+      q: 'The first iPhone was released by Apple in ___.',
+      hint: 'Enter the year',
+      answer: ['2007']
+    },
+    {
+      type: 'single',
+      q: 'Which company developed the Linux kernel?',
+      options: ['Microsoft', 'Linus Torvalds', 'IBM', 'GNU Project'],
+      answer: 1
+    },
+    {
+      type: 'multi',
+      q: 'Which of these are JavaScript frameworks or libraries?',
+      hint: 'Select all that apply',
+      options: ['React', 'Django', 'Vue', 'Laravel', 'Angular'],
+      answer: [0, 2, 4]
+    },
+    {
+      type: 'fill',
+      q: 'In computing, one ___ equals 1024 megabytes.',
+      hint: 'Type the unit',
+      answer: ['gigabyte', 'Gigabyte', 'GB']
+    }
+  ],
+  geography: [
+    {
+      type: 'single',
+      q: 'What is the largest country in the world by area?',
+      options: ['China', 'Canada', 'Russia', 'United States'],
+      answer: 2
+    },
+    {
+      type: 'multi',
+      q: 'Which of these are countries in South America?',
+      hint: 'Select all that apply',
+      options: ['Colombia', 'Panama', 'Peru', 'Bolivia', 'Mexico'],
+      answer: [0, 2, 3]
+    },
+    {
+      type: 'fill',
+      q: 'The Amazon River flows primarily through ___.',
+      hint: 'Enter the country name',
+      answer: ['brazil', 'Brazil']
+    },
+    {
+      type: 'single',
+      q: 'Which is the world\'s longest river?',
+      options: ['Amazon', 'Nile', 'Yangtze', 'Mississippi'],
+      answer: 1
+    },
+    {
+      type: 'multi',
+      q: 'Which of these are island nations?',
+      hint: 'Select all that apply',
+      options: ['Japan', 'Portugal', 'Iceland', 'Switzerland', 'New Zealand'],
+      answer: [0, 2, 4]
+    },
+    {
+      type: 'fill',
+      q: 'The capital of Australia is ___.',
+      hint: 'Type the city name',
+      answer: ['canberra', 'Canberra']
+    }
+  ]
+};
+
+let currentTopic = null;
+let questions = [];
+let qIndex = 0;
+let score = 0;
+let answers = [];
+let selectedOptions = new Set();
+let answered = false;
+
+function selectTopic(el) {
+  document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  currentTopic = el.dataset.topic;
+  const btn = document.getElementById('start-btn');
+  btn.disabled = false;
+  btn.textContent = 'Start Quiz →';
+}
+
+function startQuiz() {
+  questions = QUIZZES[currentTopic];
+  qIndex = 0;
+  score = 0;
+  answers = [];
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function renderQuestion() {
+  const q = questions[qIndex];
+  answered = false;
+  selectedOptions = new Set();
+
+  // Header
+  document.getElementById('q-num').textContent = qIndex + 1;
+  document.getElementById('q-total').textContent = questions.length;
+  document.getElementById('live-score').textContent = score;
+  document.getElementById('progress-fill').style.width = (qIndex / questions.length * 100) + '%';
+
+  // Type tag
+  const tag = document.getElementById('q-type-tag');
+  if (q.type === 'single') {
+    tag.className = 'q-type-tag tag-single';
+    tag.innerHTML = '◉ Single Select';
+  } else if (q.type === 'multi') {
+    tag.className = 'q-type-tag tag-multi';
+    tag.innerHTML = '⊞ Multi Select';
+  } else {
+    tag.className = 'q-type-tag tag-fill';
+    tag.innerHTML = '✎ Fill in the Blank';
+  }
+
+  document.getElementById('question-text').textContent = q.q;
+  document.getElementById('hint-text').textContent = q.hint || '';
+
+  const container = document.getElementById('options-container');
+  container.innerHTML = '';
+
+  const checkBtn = document.getElementById('btn-check');
+  const nextBtn = document.getElementById('btn-next');
+  checkBtn.disabled = true;
+  checkBtn.style.display = 'block';
+  nextBtn.classList.remove('visible');
+
+  if (q.type === 'single' || q.type === 'multi') {
+    const grid = document.createElement('div');
+    grid.className = 'options-grid';
+    grid.style.marginBottom = '16px';
+
+    q.options.forEach((opt, i) => {
+      const el = document.createElement('div');
+      el.className = 'option';
+      el.innerHTML = `<div class="option-letter">${String.fromCharCode(65+i)}</div><span>${opt}</span><span class="result-icon"></span>`;
+      el.onclick = () => toggleOption(el, i, q.type);
+      grid.appendChild(el);
+    });
+
+    container.appendChild(grid);
+  } else {
+    // Fill in blank
+    const inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'fill-input';
+    inp.placeholder = 'Type your answer here...';
+    inp.id = 'fill-input';
+    inp.oninput = () => { checkBtn.disabled = inp.value.trim() === ''; };
+    inp.onkeydown = (e) => { if (e.key === 'Enter' && !checkBtn.disabled) checkAnswer(); };
+
+    const fb = document.createElement('div');
+    fb.className = 'fill-feedback';
+    fb.id = 'fill-feedback';
+
+    container.appendChild(inp);
+    container.appendChild(fb);
+
+    setTimeout(() => inp.focus(), 100);
+  }
+}
+
+function toggleOption(el, idx, type) {
+  if (answered) return;
+
+  if (type === 'single') {
+    document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+    selectedOptions.clear();
+    el.classList.add('selected');
+    selectedOptions.add(idx);
+  } else {
+    if (el.classList.contains('selected')) {
+      el.classList.remove('selected');
+      selectedOptions.delete(idx);
+    } else {
+      el.classList.add('selected');
+      selectedOptions.add(idx);
+    }
+  }
+
+  document.getElementById('btn-check').disabled = selectedOptions.size === 0;
+}
+
+function checkAnswer() {
+  if (answered) return;
+  answered = true;
+
+  const q = questions[qIndex];
+  let correct = false;
+
+  const checkBtn = document.getElementById('btn-check');
+  const nextBtn = document.getElementById('btn-next');
+  checkBtn.disabled = true;
+
+  if (q.type === 'single') {
+    const sel = [...selectedOptions][0];
+    correct = sel === q.answer;
+
+    document.querySelectorAll('.option').forEach((el, i) => {
+      el.classList.add('locked');
+      if (i === q.answer) {
+        el.classList.add('correct');
+        el.querySelector('.result-icon').textContent = '✓';
+      } else if (i === sel && !correct) {
+        el.classList.add('wrong');
+        el.querySelector('.result-icon').textContent = '✗';
+      }
+    });
+
+  } else if (q.type === 'multi') {
+    const sortedSel = [...selectedOptions].sort();
+    const sortedAns = [...q.answer].sort();
+    correct = JSON.stringify(sortedSel) === JSON.stringify(sortedAns);
+
+    document.querySelectorAll('.option').forEach((el, i) => {
+      el.classList.add('locked');
+      const inAnswer = q.answer.includes(i);
+      const inSelected = selectedOptions.has(i);
+
+      if (inAnswer) {
+        el.classList.add('correct');
+        el.querySelector('.result-icon').textContent = '✓';
+      } else if (inSelected && !inAnswer) {
+        el.classList.add('wrong');
+        el.querySelector('.result-icon').textContent = '✗';
+      }
+    });
+
+  } else {
+    const inp = document.getElementById('fill-input');
+    const fb = document.getElementById('fill-feedback');
+    const val = inp.value.trim();
+    correct = q.answer.some(a => a.toLowerCase() === val.toLowerCase());
+    inp.classList.add(correct ? 'correct' : 'wrong');
+    inp.disabled = true;
+    fb.className = 'fill-feedback show ' + (correct ? 'correct' : 'wrong');
+    if (correct) {
+      fb.textContent = '✓ Correct!';
+    } else {
+      fb.textContent = `✗ Correct answer: ${q.answer[0]}`;
+    }
+  }
+
+  if (correct) score++;
+
+  answers.push({ q: q.q, correct, type: q.type,
+    correctDisplay: q.type === 'fill' ? q.answer[0] :
+      q.type === 'single' ? q.options[q.answer] :
+      q.answer.map(i => q.options[i]).join(', ')
+  });
+
+  document.getElementById('live-score').textContent = score;
+
+  const isLast = qIndex === questions.length - 1;
+  nextBtn.textContent = isLast ? 'See Results →' : 'Next →';
+  nextBtn.classList.add('visible');
+}
+
+function nextQuestion() {
+  qIndex++;
+  if (qIndex >= questions.length) {
+    showResults();
+  } else {
+    showScreen('screen-quiz');
+    renderQuestion();
+  }
+}
+
+function showResults() {
+  showScreen('screen-results');
+
+  const total = questions.length;
+  const pct = Math.round(score / total * 100);
+  const circumference = 439.8;
+  const offset = circumference - (circumference * pct / 100);
+
+  document.getElementById('final-score').textContent = score;
+  document.getElementById('final-denom').textContent = '/' + total;
+  document.getElementById('stat-correct').textContent = score;
+  document.getElementById('stat-wrong').textContent = total - score;
+  document.getElementById('stat-pct').textContent = pct + '%';
+
+  const ring = document.getElementById('score-ring-fill');
+  const color = pct >= 80 ? 'var(--correct)' : pct >= 50 ? 'var(--accent)' : 'var(--wrong)';
+  ring.style.stroke = color;
+  setTimeout(() => ring.style.strokeDashoffset = offset, 100);
+
+  let title = 'Outstanding! 🎉';
+  let sub = 'You crushed it — nearly perfect score!';
+  if (pct < 80) { title = 'Well Done! 👍'; sub = 'Good performance, keep practicing!'; }
+  if (pct < 50) { title = 'Keep Grinding 💪'; sub = 'Review the material and try again!'; }
+
+  document.getElementById('results-title').textContent = title;
+  document.getElementById('results-subtitle').textContent = sub;
+
+  const reviewList = document.getElementById('review-list');
+  reviewList.innerHTML = '<div style="font-size:12px;font-family:\'DM Mono\',monospace;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:12px">Review</div>';
+  answers.forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'review-item';
+    div.innerHTML = `
+      <div class="review-dot ${a.correct ? 'c' : 'w'}"></div>
+      <div>
+        <div class="review-q">Q${i+1}. ${a.q}</div>
+        <div class="review-a">Correct answer: <span>${a.correctDisplay}</span></div>
+      </div>
+    `;
+    reviewList.appendChild(div);
+  });
+}
+
+function restartSame() {
+  qIndex = 0; score = 0; answers = [];
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+function goHome() {
+  document.querySelectorAll('.topic-card').forEach(c => c.classList.remove('selected'));
+  currentTopic = null;
+  const btn = document.getElementById('start-btn');
+  btn.disabled = true;
+  btn.textContent = 'Choose a topic to begin →';
+  showScreen('screen-welcome');
+}
+</script>
+</body>
+</html>
